@@ -33,6 +33,7 @@ pub const pgRethrow = err.pgRethrow;
 pub const fdw = @import("pgzx/fdw.zig");
 
 pub const fmgr = @import("pgzx/fmgr.zig");
+pub const PostgresPanic = fmgr.PostgresPanic;
 pub const PG_MODULE_MAGIC = fmgr.PG_MODULE_MAGIC;
 pub const PG_FUNCTION_V1 = fmgr.PG_FUNCTION_V1;
 pub const PG_FUNCTION_INFO_V1 = fmgr.PG_FUNCTION_INFO_V1;

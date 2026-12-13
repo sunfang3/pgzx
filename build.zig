@@ -60,6 +60,7 @@ pub fn build(b: *std.Build) void {
         module.addIncludePath(.{ .cwd_relative = pgbuild.getIncludeServerDir() });
         module.addIncludePath(.{ .cwd_relative = pgbuild.getIncludeDir() });
         module.addCSourceFile(.{ .file = b.path("src/pgzx/c/libpqsrv.c") });
+        module.addCSourceFile(.{ .file = b.path("src/pgzx/c/panic.c") });
         module.linkSystemLibrary("pq", .{});
 
         break :blk module;
@@ -194,5 +195,14 @@ pub fn build(b: *std.Build) void {
 
         psql_run_tests.step.dependOn(test_ext.step);
         steps.unit.dependOn(&psql_run_tests.step);
+
+        // Deliberately trigger panics only on a disposable server.
+        const probe = b.addSystemCommand(&.{
+            pgbuild.getPsqlPath(), "-X", "-U", "postgres", "-p", "5432", "-v", "ON_ERROR_STOP=1", "-f",
+        });
+        probe.addFileArg(b.path("src/testing/panic.sql"));
+        probe.has_side_effects = true;
+        probe.step.dependOn(test_ext.step);
+        b.step("panic-test", "Test panic containment on a disposable server").dependOn(&probe.step);
     }
 }

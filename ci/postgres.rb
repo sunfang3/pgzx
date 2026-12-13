@@ -26,6 +26,7 @@ Dir.mktmpdir("pgzx") do |root|
   run("pg_ctl", "-l", "#{root}/server.log", "-o", "-k #{root} -c listen_addresses='' -c jit=off", "start")
   begin
     run(*build, "unit")
+    run(*build, "panic-test")
     {
       "char_count_zig" => %w[unit pg_regress],
       "pgaudit_zig" => %w[unit],

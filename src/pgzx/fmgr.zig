@@ -88,10 +88,34 @@ pub inline fn PG_EXPORT(comptime mod: type) void {
     }
 }
 
+/// Experimental. Set `pub const panic = pgzx.PostgresPanic;` in the extension
+/// root to turn panics in generated SQL calls into PostgreSQL ERROR. Non-local
+/// jumps skip Zig defers. Only use with callbacks safe to abandon on error.
+pub const PostgresPanic = std.debug.FullPanic(reportPanic);
+
+extern fn pgzx_guard_call(callback: pg.PGFunction, fcinfo: pg.FunctionCallInfo) pg.Datum;
+extern fn pgzx_report_panic() void;
+
+fn reportPanic(message: []const u8, address: ?usize) noreturn {
+    pgzx_report_panic();
+    // No eligible PostgreSQL error boundary on this thread.
+    std.debug.defaultPanic(message, address);
+}
+
+fn containmentEnabled() bool {
+    const root = @import("root");
+    return @hasDecl(root, "panic") and @TypeOf(root.panic) == type and root.panic == PostgresPanic;
+}
+
 inline fn genFnCall(comptime f: anytype) type {
     return struct {
         const function: @TypeOf(f) = f;
         fn call(fcinfo: pg.FunctionCallInfo) callconv(.c) pg.Datum {
+            if (comptime containmentEnabled()) return pgzx_guard_call(&invoke, fcinfo);
+            return invoke(fcinfo);
+        }
+
+        fn invoke(fcinfo: pg.FunctionCallInfo) callconv(.c) pg.Datum {
             return pgCall(@src(), function, fcinfo);
         }
     };

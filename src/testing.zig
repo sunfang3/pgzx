@@ -1,6 +1,25 @@
 const std = @import("std");
 const pgzx = @import("pgzx.zig");
 
+pub const panic = pgzx.PostgresPanic;
+
+// Re-enter the exported wrapper to test nesting through PostgreSQL's fmgr.
+extern fn panic_probe(fcinfo: pgzx.pg.FunctionCallInfo) pgzx.pg.Datum;
+
+fn panicProbe(index: i32) i32 {
+    @setRuntimeSafety(true);
+    if (index == -2 or index == -3) {
+        const pg = pgzx.pg;
+        const inner: i32 = if (index == -2) 0 else -1;
+        _ = pg.DirectFunctionCall1Coll(&panic_probe, pg.InvalidOid, pg.Int32GetDatum(inner));
+        if (index == -3) return 0;
+        @panic("outer frame restored");
+    }
+    if (index == -1) @panic("private panic text");
+    const values = [_]i32{ 41, 42 };
+    return values[@intCast(index)];
+}
+
 const PQTests = struct {
     pub fn testQueryParameterEncoding() !void {
         const allocator = pgzx.mem.PGCurrentContextAllocator;
@@ -23,6 +42,7 @@ const PQTests = struct {
 
 comptime {
     pgzx.PG_MODULE_MAGIC();
+    pgzx.PG_FUNCTION_V1("panic_probe", panicProbe);
 
     pgzx.testing.registerTests(
         @import("build_options").testfn,

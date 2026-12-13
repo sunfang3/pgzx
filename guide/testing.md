@@ -45,3 +45,18 @@ zig build unit -p $PG_HOME
 ```
 
 Behind the scenes, this builds the extension with the `testfn` build option set to `true`, deploys it in the Postgres instance, and then calls `SELECT run_tests();` to run the tests.
+
+## Panic containment
+
+The [test extension](../src/testing.zig) opts into
+[panic containment](extensions.md#experimental-panic-containment).
+Run `ruby ci/postgres.rb 18` to exercise it on a temporary cluster. On an
+already isolated development server, run `zig build panic-test -p "$PG_HOME"`
+from the repository root. This intentionally triggers panics and could crash
+the server if containment fails. Never use a shared or production cluster.
+
+The [SQL test](../src/testing/panic.sql) expects two errors before rollback,
+then checks the backend PID, transaction state and subsequent calls. It also
+exercises repeated panics, nested function calls and subtransaction rollback.
+The probe forces runtime safety checks even when optimization disables them
+elsewhere in the extension.
