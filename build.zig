@@ -22,6 +22,15 @@ pub fn build(b: *std.Build) void {
         .unit = b.step("unit", "Run pgzx unit tests"),
     };
 
+    const assemble_sql = b.addExecutable(.{
+        .name = "assemble_sql",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/pgzx/assemble_sql.zig"),
+            .target = b.graph.host,
+        }),
+    });
+    b.addNamedLazyPath("assemble_sql", assemble_sql.getEmittedBin());
+
     // pgzx_pgsys module: C bindings to Postgres
     const pgzx_pgsys = blk: {
         const translate = b.addTranslateC(.{

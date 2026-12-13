@@ -17,11 +17,3 @@ LANGUAGE C;
 CREATE FUNCTION hello_world_anon(name text) RETURNS text
 AS 'MODULE_PATHNAME'
 LANGUAGE C;
-
-CREATE FUNCTION hello_world_mod(name text) RETURNS text
-AS 'MODULE_PATHNAME'
-LANGUAGE C;
-
-CREATE FUNCTION hello_world_file(name text) RETURNS text
-AS 'MODULE_PATHNAME'
-LANGUAGE C;

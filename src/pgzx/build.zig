@@ -136,6 +136,28 @@ pub const Project = struct {
         return proj.pgbuild.addInstallExtensionDir(proj.config.extension_dir.?);
     }
 
+    /// Install ordered SQL fragments as name--version.sql, or as an upgrade
+    /// from the supplied version. Keep fragments outside extension_dir.
+    pub fn installSql(proj: Project, options: struct {
+        sources: []const LazyPath,
+        from: ?ExtensionVersion = null,
+        to: ?ExtensionVersion = null,
+    }) *Step.InstallFile {
+        if (options.sources.len == 0) @panic("installSql requires at least one source");
+        const b = proj.build;
+        const dep = b.dependency("pgzx", proj.pgbuild.options);
+        const run = b.addRunFile(dep.namedLazyPath("assemble_sql"));
+        const to = options.to orelse proj.config.version;
+        const prefix = if (options.from) |v|
+            b.fmt("{s}--{d}.{d}", .{ proj.config.name, v.major, v.minor })
+        else
+            proj.config.name;
+        const filename = b.fmt("{s}--{d}.{d}.sql", .{ prefix, to.major, to.minor });
+        const output = run.addOutputFileArg(filename);
+        for (options.sources) |source| run.addFileArg(source);
+        return b.addInstallFile(output, b.pathJoin(&.{ proj.pgbuild.getExtensionDir(), filename }));
+    }
+
     pub fn addOptions(proj: *Project, module_name: []const u8, options: *Step.Options) void {
         proj.options.put(proj.build.allocator, module_name, options) catch unreachable;
     }

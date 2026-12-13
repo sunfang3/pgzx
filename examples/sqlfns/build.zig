@@ -27,6 +27,10 @@ pub fn build(b: *std.Build) void {
     { // build and install extension
         steps.install.dependOn(&proj.installExtensionLib().step);
         steps.install.dependOn(&proj.installExtensionDir().step);
+        steps.install.dependOn(&proj.installSql(.{ .sources = &.{
+            b.path("sql/functions.sql"),
+            b.path("sql/modules.sql"),
+        } }).step);
     }
 
     { // check extension Zig source code only. No linkage or installation for faster development.
