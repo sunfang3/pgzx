@@ -34,6 +34,8 @@ The following sample extensions (ordered from simple to complex) show how to use
 
 ## Docs
 
+See [Deploy a PostgreSQL extension](guide/deployment.md) for release packaging, installation, upgrades and rollback.
+
 
 The reference documentation is available at [here](https://xataio.github.io/pgzx/#docs.pgzx).
 
