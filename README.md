@@ -30,6 +30,9 @@ The following sample extensions (ordered from simple to complex) show how to use
 |--------------------------------------------|-------------|
 | [char_count_zig](examples/char_count_zig/) | Adds a function that counts how many times a particular character shows up in a string. Shows how to register a function and how to interpret the parameters. |
 | [pghostname_zig](examples/pghostname_zig/) | Adds a function that returns the database server's host name. |
+| [sqlfns](examples/sqlfns/) | Compares raw and typed function calls, optional results and ordered SQL assembly. |
+| [spi_sql](examples/spi_sql/) | Uses PostgreSQL's Server Programming Interface to query and insert rows. |
+| [sort_support](examples/sort_support/) | Registers a B-tree operator class and a native sort comparator through an internal argument. |
 | [pg_audit_zig](examples/pgaudit_zig/)      | Inspired by the pgaudit C extension, this one registers callbacks to multiple hooks and uses more advanced error handling and memory allocation patterns. |
 
 ## Getting started

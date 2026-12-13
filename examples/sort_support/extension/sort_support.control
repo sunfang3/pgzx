@@ -1,0 +1,4 @@
+comment = 'Zig B-tree sort support example'
+default_version = '0.1'
+module_pathname = '$libdir/sort_support'
+relocatable = true

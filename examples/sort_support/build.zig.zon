@@ -1,0 +1,8 @@
+.{
+    .fingerprint = 0x25b0e558bc0030e3,
+    .name = .sort_support,
+    .version = "0.1.0",
+    .minimum_zig_version = "0.17.1",
+    .paths = .{ "build.zig", "src", "extension", "sql", "expected" },
+    .dependencies = .{ .pgzx = .{ .path = "../.." } },
+}

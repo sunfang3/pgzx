@@ -30,6 +30,7 @@ Dir.mktmpdir("pgzx") do |root|
       "char_count_zig" => %w[unit pg_regress],
       "pgaudit_zig" => %w[unit],
       "pghostname_zig" => %w[unit pg_regress],
+      "sort_support" => %w[pg_regress],
       "spi_sql" => %w[pg_regress],
       "sqlfns" => %w[pg_regress]
     }.each do |name, steps|

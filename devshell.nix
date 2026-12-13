@@ -53,6 +53,7 @@ in {
       pkgs.gss
       pkgs.krb5
       pkgs.python3
+      pkgs.ruby
 
       pkgs.pkg-config
 
