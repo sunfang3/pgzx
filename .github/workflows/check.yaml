@@ -12,6 +12,34 @@ on:
       - main
 
 jobs:
+  postgres:
+    name: Zig 0.17.1 / PostgreSQL ${{ matrix.pg }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: [16, 17, 18]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable PostgreSQL packages
+        run: sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+      - name: Install server and headers
+        run: sudo apt-get install -y postgresql-${{ matrix.pg }} postgresql-server-dev-${{ matrix.pg }} libpq-dev libkrb5-dev libssl-dev
+      - name: Install verified Zig release
+        shell: ruby {0}
+        run: |
+          require "digest"
+          Dir.chdir(ENV.fetch("RUNNER_TEMP")) do
+            name = "zig-x86_64-linux-0.17.1"
+            file = "#{name}.tar.xz"
+            system("curl", "-fsSLO", "https://ziglang.org/download/0.17.1/#{file}", exception: true)
+            abort "Zig checksum mismatch" unless Digest::SHA256.file(file).hexdigest == "3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a"
+            system("tar", "-xf", file, exception: true)
+            File.open(ENV.fetch("GITHUB_PATH"), "a") { |f| f.puts File.expand_path(name) }
+          end
+      - name: Run isolated integration tests
+        run: ruby ci/postgres.rb ${{ matrix.pg }}
+
   check_project:
     name: Check
     runs-on: ubuntu-22.04

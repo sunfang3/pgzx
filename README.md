@@ -198,8 +198,9 @@ pgzx is currently under heavy development by the [Xata](https://xata.io) team. I
   * [ ] Postgres versions (compile and test)
     * [ ] Postgres 14
     * [ ] Postgres 15
-    * [ ] Postgres 16
+    * [x] Postgres 16
     * [x] Postgres 17
+    * [x] Postgres 18
   * [x] Logging
   * [x] Error handling
   * [x] Memory context allocators
@@ -473,16 +474,7 @@ This step will take a while. You will find the compiler and library of your loca
 
 ### Which Zig version do you support?
 
-The Zig toolchain, including the compiler, build system, and standard library, is still in development and breaking changes do happen every now and then. For this reason this project follows the [Zig master branch](https://github.com/ziglang/zig).
-
-The Nix based development shell uses [zig-overlay](https://github.com/mitchellh/zig-overlay) in conjunction with the `flake.lock` file to pin the zig toolchain version to a recent commit ID.
-
-The dependency is updated by us every so often and we try to test and fix breaking changes when updating the toolchain version. We highly recommend to use the projects develoment shell when testing the example extensions provided, otherwise you might have problems compiling the extensions at all.
-
-We understand not everyone is keen to install Nix locally. For getting to know the environment you can build and run a development shell in a local docker container. Use `./dev/docker/build.sh` to build the container and `./dev/docker/run.sh` to start the dockerized development shell.
-
-The current stable release is verion 0.12. As the build system APIs and package management system are undergoing heavy development recently we chose to stick with the `master` branch for now.
-
+Use Zig 0.17.1. The [Nix toolchain](nix/toolchain.nix) pins this release. The integration matrix runs on PostgreSQL 16, 17 and 18.
 
 ### Where is my extension installed?
 
