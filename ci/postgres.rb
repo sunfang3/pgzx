@@ -27,6 +27,7 @@ Dir.mktmpdir("pgzx") do |root|
   begin
     run(*build, "unit")
     run(*build, "panic-test")
+    Dir.chdir("extensions/pg_simple") { run(*build, "pg_regress") }
     {
       "char_count_zig" => %w[unit pg_regress],
       "pgaudit_zig" => %w[unit],

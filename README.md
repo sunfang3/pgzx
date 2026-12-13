@@ -22,6 +22,12 @@ Zig can interact with C code quite naturally: it supports the C ABI, can work wi
 
 While in theory you can write any extension in Zig that you could in C, in practice you will need to make sense of a lot of Postgres internals in order to know how to correctly use them from Zig. Also, Postgres makes extensive use of macros, and not all of them can be translated automatically. This is where pgzx comes in: it provides a set of Zig modules that make the development of Postgres Extensions in Zig much simpler.
 
+## Extensions
+
+[pg_simple](extensions/pg_simple/) brings Chinese, pinyin and initials search
+to PostgreSQL. It builds native `tsvector` and `tsquery` values for GIN indexes
+and includes highlighting, byte offsets and snippets.
+
 ## Examples
 
 The following sample extensions (ordered from simple to complex) show how to use pgzx:

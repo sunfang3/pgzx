@@ -1,0 +1,8 @@
+.{
+    .fingerprint = 0x69a07b2604ba6ec1,
+    .name = .pg_simple,
+    .version = "0.1.0",
+    .minimum_zig_version = "0.17.1",
+    .paths = .{ "build.zig", "src", "extension", "sql", "expected", "NOTICE" },
+    .dependencies = .{ .pgzx = .{ .path = "../.." } },
+}
