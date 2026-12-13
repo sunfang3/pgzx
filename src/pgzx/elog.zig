@@ -54,72 +54,72 @@ pub const api = struct {
         ConstraintName = pg.PG_DIAG_CONSTRAINT_NAME,
     };
 
-    pub inline fn ereport(src: SourceLocation, level: Level, opts: anytype) void {
-        ereportDomain(src, level, null, opts);
+    pub inline fn ereport(src: SourceLocation, level: api.Level, opts: anytype) void {
+        api.ereportDomain(src, level, null, opts);
     }
 
-    pub inline fn ereportNoJump(src: SourceLocation, level: Level, opts: anytype) err.ElogIndicator!void {
-        try ereportDomainNoJump(src, level, null, opts);
+    pub inline fn ereportNoJump(src: SourceLocation, level: api.Level, opts: anytype) err.ElogIndicator!void {
+        try api.ereportDomainNoJump(src, level, null, opts);
     }
 
     pub inline fn errsave(src: SourceLocation, context: ?*pg.Node, opts: anytype) void {
-        errsaveDomain(src, context, null, opts);
+        api.errsaveDomain(src, context, null, opts);
     }
 
     pub inline fn errsaveNoJump(src: SourceLocation, context: ?*pg.Node, opts: anytype) err.ElogIndicator!void {
-        try errsaveDomainNoJump(src, context, null, opts);
+        try api.errsaveDomainNoJump(src, context, null, opts);
     }
 
     pub inline fn errsaveValue(comptime T: type, src: SourceLocation, context: ?*pg.Node, value: T, opts: anytype) T {
-        errsave(src, context, opts);
+        api.errsave(src, context, opts);
         return value;
     }
 
     pub inline fn errsaveValueNoJump(comptime T: type, src: SourceLocation, context: ?*pg.Node, value: T, opts: anytype) err.ElogIndicator!T {
-        try errsaveNoJump(src, context, opts);
+        try api.errsaveNoJump(src, context, opts);
         return value;
     }
 
-    pub inline fn ereportDomain(src: SourceLocation, level: Level, domain: ?[:0]const u8, opts: anytype) void {
-        if (errstart(level, domain)) {
+    pub inline fn ereportDomain(src: SourceLocation, level: api.Level, domain: ?[:0]const u8, opts: anytype) void {
+        if (api.errstart(level, domain)) {
             inline for (opts) |opt| opt.call();
-            errfinish(src, .{ .allow_longjmp = true }) catch unreachable;
+            api.errfinish(src, .{ .allow_longjmp = true }) catch unreachable;
         }
     }
 
-    pub inline fn ereportDomainNoJump(src: SourceLocation, level: Level, domain: ?[:0]const u8, opts: anytype) err.ElogIndicator!void {
-        if (errstart(level, domain)) {
+    pub inline fn ereportDomainNoJump(src: SourceLocation, level: api.Level, domain: ?[:0]const u8, opts: anytype) err.ElogIndicator!void {
+        if (api.errstart(level, domain)) {
             inline for (opts) |opt| opt.call();
-            try errfinish(src, .{ .allow_longjmp = false });
+            try api.errfinish(src, .{ .allow_longjmp = false });
         }
     }
 
     pub inline fn errsaveDomain(src: SourceLocation, context: ?*pg.Node, domain: ?[:0]const u8, opts: anytype) void {
-        if (errsave_start(context, domain)) {
+        if (api.errsave_start(context, domain)) {
             inline for (opts) |opt| opt.call();
-            errsave_finish(src, context, .{ .allow_longjmp = true }) catch unreachable;
+            api.errsave_finish(src, context, .{ .allow_longjmp = true }) catch unreachable;
         }
     }
 
     pub inline fn errsaveDomainNoJump(src: SourceLocation, context: ?*pg.Node, domain: ?[:0]const u8, opts: anytype) err.ElogIndicator!void {
-        if (errsave_start(context, domain)) {
+        if (api.errsave_start(context, domain)) {
             inline for (opts) |opt| opt.call();
-            try errsave_finish(src, context, .{ .allow_longjmp = false });
+            try api.errsave_finish(src, context, .{ .allow_longjmp = false });
         }
     }
 
     pub inline fn errsaveDomainValue(src: SourceLocation, context: ?*pg.Node, value: anytype, domain: ?[:0]const u8, opts: anytype) @TypeOf(value) {
-        errsaveDomain(src, context, domain, opts);
+        api.errsaveDomain(src, context, domain, opts);
         return value;
     }
 
     pub inline fn errsaveDomainValueNoJump(src: SourceLocation, context: ?*pg.Node, value: anytype, domain: ?[:0]const u8, opts: anytype) err.ElogIndicator!@TypeOf(value) {
-        try errsaveDomainNoJump(src, context, domain, opts);
+        try api.errsaveDomainNoJump(src, context, domain, opts);
         return value;
     }
 
-    pub inline fn errstart(level: Level, domain: ?[:0]const u8) bool {
-        return pg.errstart(@intFromEnum(level), if (domain) |d| d.ptr else null);
+    pub inline fn errstart(level: api.Level, domain: ?[:0]const u8) bool {
+        return pg.errstart(@backingInt(level), if (domain) |d| d.ptr else null);
     }
 
     /// Finalize the current error report and raise a Postgres error if the error level is `ERROR`.
@@ -162,7 +162,7 @@ pub const api = struct {
 
                 //@compileLog("FmtMessage:", fmt, self.args);
 
-                const msg = std.fmt.allocPrintZ(memctx.allocator(), fmt, self.args) catch unreachable();
+                const msg = std.fmt.allocPrintSentinel(memctx.allocator(), fmt, self.args, 0) catch unreachable();
                 _ = msgtype(msg.ptr);
             }
         };
@@ -217,61 +217,97 @@ pub const api = struct {
 
     pub const OptHideStatement = struct {
         hide: bool = true,
-        pub inline fn call(self: OptHideStatement) void {
+        pub inline fn call(self: api.OptHideStatement) void {
             _ = pg.errhidestmt(self.hide);
         }
     };
 
-    pub inline fn errhidestmt(hide: bool) OptHideStatement {
+    pub inline fn errhidestmt(hide: bool) api.OptHideStatement {
         return .{ .hide = hide };
     }
 
     pub const OptHideContext = struct {
         hide: bool = true,
-        pub inline fn call(self: OptHideContext) void {
+        pub inline fn call(self: api.OptHideContext) void {
             _ = pg.errhidecontext(self.hide);
         }
     };
 
-    pub inline fn errhidecontext(hide: bool) OptHideContext {
+    pub inline fn errhidecontext(hide: bool) api.OptHideContext {
         return .{ .hide = hide };
     }
 
     pub const OptField = struct {
-        field: Field,
+        field: api.Field,
         value: [:0]const u8,
 
-        pub inline fn call(self: OptField) void {
-            _ = pg.err_generic_string(@intFromEnum(self.field), self.value);
+        pub inline fn call(self: api.OptField) void {
+            _ = pg.err_generic_string(@backingInt(self.field), self.value);
         }
     };
 
-    pub inline fn errfield(field: Field, value: [:0]const u8) OptField {
-        return OptField{ .field = field, .value = value };
+    pub inline fn errfield(field: api.Field, value: [:0]const u8) api.OptField {
+        return api.OptField{ .field = field, .value = value };
     }
 
-    pub inline fn errschema(name: [:0]const u8) OptField {
-        return errfield(Field.SchemaName, name);
+    pub inline fn errschema(name: [:0]const u8) api.OptField {
+        return api.errfield(api.Field.SchemaName, name);
     }
 
-    pub inline fn errtable(name: [:0]const u8) OptField {
-        return errfield(Field.TableName, name);
+    pub inline fn errtable(name: [:0]const u8) api.OptField {
+        return api.errfield(api.Field.TableName, name);
     }
 
-    pub inline fn errcolumn(name: [:0]const u8) OptField {
-        return errfield(Field.ColumnName, name);
+    pub inline fn errcolumn(name: [:0]const u8) api.OptField {
+        return api.errfield(api.Field.ColumnName, name);
     }
 
-    pub inline fn errdatatype(name: [:0]const u8) OptField {
-        return errfield(Field.DataTypeName, name);
+    pub inline fn errdatatype(name: [:0]const u8) api.OptField {
+        return api.errfield(api.Field.DataTypeName, name);
     }
 
-    pub inline fn errconstraint(name: [:0]const u8) OptField {
-        return errfield(Field.ConstraintName, name);
+    pub inline fn errconstraint(name: [:0]const u8) api.OptField {
+        return api.errfield(api.Field.ConstraintName, name);
     }
 };
 
-pub usingnamespace api;
+pub const Level = api.Level;
+pub const Field = api.Field;
+pub const ereport = api.ereport;
+pub const ereportNoJump = api.ereportNoJump;
+pub const errsave = api.errsave;
+pub const errsaveNoJump = api.errsaveNoJump;
+pub const errsaveValue = api.errsaveValue;
+pub const errsaveValueNoJump = api.errsaveValueNoJump;
+pub const ereportDomain = api.ereportDomain;
+pub const ereportDomainNoJump = api.ereportDomainNoJump;
+pub const errsaveDomain = api.errsaveDomain;
+pub const errsaveDomainNoJump = api.errsaveDomainNoJump;
+pub const errsaveDomainValue = api.errsaveDomainValue;
+pub const errsaveDomainValueNoJump = api.errsaveDomainValueNoJump;
+pub const errstart = api.errstart;
+pub const errfinish = api.errfinish;
+pub const errsave_start = api.errsave_start;
+pub const errsave_finish = api.errsave_finish;
+pub const errcode = api.errcode;
+pub const errmsg = api.errmsg;
+pub const errdetail = api.errdetail;
+pub const errdetail_log = api.errdetail_log;
+pub const errhint = api.errhint;
+pub const errcodeForFile = api.errcodeForFile;
+pub const errcodeForSocket = api.errcodeForSocket;
+pub const errbacktrace = api.errbacktrace;
+pub const OptHideStatement = api.OptHideStatement;
+pub const errhidestmt = api.errhidestmt;
+pub const OptHideContext = api.OptHideContext;
+pub const errhidecontext = api.errhidecontext;
+pub const OptField = api.OptField;
+pub const errfield = api.errfield;
+pub const errschema = api.errschema;
+pub const errtable = api.errtable;
+pub const errcolumn = api.errcolumn;
+pub const errdatatype = api.errdatatype;
+pub const errconstraint = api.errconstraint;
 
 /// Turn the zig error into a postgres error. The errror will be send to
 /// Postgres and logged using the error level.
@@ -322,26 +358,25 @@ pub var options: struct {
 
 pub fn logFn(
     comptime level: std.log.Level,
-    comptime scope: @TypeOf(.EnumLiteral),
+    comptime scope: @EnumLiteral(),
     comptime format: []const u8,
     args: anytype,
 ) void {
     const scope_prefix = @tagName(scope) ++ " ";
     const prefix = "Internal [" ++ comptime level.asText() ++ "] " ++ scope_prefix;
 
-    if (!api.errstart(@enumFromInt(options.postgresLogFnLeven), null)) {
+    if (!api.errstart(@fromBackingInt(@intCast(options.postgresLogFnLeven)), null)) {
         return;
     }
     api.errcode(pg.ERRCODE_INTERNAL_ERROR).call();
 
-    // We nede a temporary buffer for writing. Postgres will copy the message, so we should
-    // clean up the buffer ourselvesi.
-    var buf = std.ArrayList(u8).initCapacity(mem.PGCurrentContextAllocator, prefix.len + format.len + 1) catch return;
-    defer buf.deinit();
-    buf.writer().print(prefix, .{}) catch return;
-    buf.writer().print(format, args) catch return;
-    buf.append(0) catch return;
-    _ = pg.errmsg("%s", buf.items[0 .. buf.items.len - 1 :0].ptr);
+    const allocator = mem.PGCurrentContextAllocator;
+    const message = std.fmt.allocPrintSentinel(allocator, prefix ++ format, args, 0) catch {
+        api.errfinish(@src(), .{ .allow_longjmp = false }) catch {};
+        return;
+    };
+    defer allocator.free(message);
+    _ = pg.errmsg("%s", message.ptr);
 
     const src = std.mem.zeroInit(SourceLocation, .{});
     api.errfinish(src, .{ .allow_longjmp = false }) catch {};
@@ -547,7 +582,7 @@ pub fn emitIfPGError(e: anyerror) bool {
 }
 
 fn sendElog(src: SourceLocation, comptime level: c_int, comptime fmt: []const u8, args: anytype) void {
-    api.ereport(src, @enumFromInt(level), .{
+    api.ereport(src, @fromBackingInt(@intCast(level)), .{
         api.errmsg(fmt, args),
     });
 }
@@ -558,20 +593,20 @@ fn sendElogWithCause(src: SourceLocation, comptime level: c_int, cause: anyerror
         return;
     }
 
-    if (!api.errstart(@enumFromInt(level), null)) {
+    if (!api.errstart(@fromBackingInt(@intCast(level)), null)) {
         return;
     }
 
     const err_name = @errorName(cause);
 
     var memctx = mem.getErrorContextThrowOOM();
-    var buf = std.ArrayList(u8).initCapacity(memctx.allocator(), fmt.len + err_name.len + 20) catch unreachable;
-    buf.writer().print(fmt, args) catch unreachable;
-    buf.writer().writeAll(": ") catch unreachable;
-    buf.writer().writeAll(err_name) catch unreachable;
-    buf.writer().writeByte(0) catch unreachable;
-
-    _ = pg.errmsg("%s", buf.items[0 .. buf.items.len - 1 :0].ptr);
+    const message = std.fmt.allocPrintSentinel(
+        memctx.allocator(),
+        fmt ++ ": {s}",
+        args ++ .{err_name},
+        0,
+    ) catch unreachable;
+    _ = pg.errmsg("%s", message.ptr);
 
     api.errfinish(src, .{ .allow_longjmp = true }) catch unreachable;
 }

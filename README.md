@@ -41,6 +41,8 @@ We recommend checking the examples in the section above to understand how to use
 
 ### Getting Started
 
+pgzx uses Zig 0.17.1. The Nix development shell supplies that release. With a system installation of Zig, make the target PostgreSQL server headers and libpq development files available and select the matching `pg_config` with the `PG_CONFIG` environment variable.
+
 This project uses [Nix flakes](https://nixos.wiki/wiki/Flakes) to manage build dependencies and provide a development shell. We provide a template for you to initialize a new Zig based Postgres extension project which allows you to reuse some of the utilities we're using.
 
 Before getting started we would recommend you familiarize yourself with the projects setup first. To do so, please start with the [Contributing](#contributing) section.   
@@ -143,6 +145,8 @@ comptime {
 ```
 
 The parameters are received from Postgres serialized, but pgzx automatically deserializes them into Zig types.
+
+PostgreSQL support functions can receive borrowed `pgzx.pg.SortSupport` and `pgzx.pg.StringInfo` pointers for arguments declared as `internal`. Use these types in a `PG_FUNCTION_V1` callback or read them with `pgzx.fmgr.Arg(T, index).read(fcinfo)`. An optional pointer accepts SQL NULL. A `pgzx.pg.FunctionCallInfo` callback parameter provides the call metadata without consuming an SQL argument. PostgreSQL owns the pointers for the duration of the call.
 
 ### Testing your extension
 
@@ -509,6 +513,8 @@ $ zig build -p <path/to/postgres>
 ```
 
 You can run `dirname $(pg_config --bindir)` from your shell to find the installation prefix. We set `PG_HOME` to the expected path in the development shell, assuming you use the `pglocal` or `pgbuild` scripts to prepare a local postgres installation for development.
+
+For split installations, select a directory above both `pg_config --pkglibdir` and `pg_config --sharedir`. Pass that directory to both `-Dpg-install-root` and `-p`. For example, a Debian or Ubuntu installation with both directories under `/usr` can be staged in a writable directory with `zig build -Dpg-install-root=/usr -p ./stage`.
 
 ## See also
 

@@ -5,6 +5,7 @@
 #include "miscadmin.h"
 #include "varatt.h"
 
+#include "access/hash.h"
 #include "access/reloptions.h"
 #include "access/tsmapi.h"
 #include "access/xact.h"
@@ -178,6 +179,7 @@
 #include "utils/memutils.h"
 #include "utils/wait_event.h"
 #include "utils/jsonb.h"
+#include "utils/sortsupport.h"
 #include "utils/syscache.h"
 #include "utils/lsyscache.h"
 #include "utils/varlena.h"
@@ -193,4 +195,5 @@
 // libpq support
 #include "libpq-fe.h"
 #include "libpq/libpq-be.h"
+#include "libpq/pqformat.h"
 #include "libpqsrv.h"

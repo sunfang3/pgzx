@@ -116,8 +116,8 @@ fn scanProcessed(row: usize, values: anytype) !void {
 
 inline fn scanProcessedFrame(frame: SPIFrame, row: usize, values: anytype) !void {
     var column: c_int = 1;
-    inline for (std.meta.fields(@TypeOf(values)), 0..) |field, i| {
-        column = try scanField(field.type, frame, values[i], row, column);
+    inline for (@typeInfo(@TypeOf(values)).@"struct".field_types, 0..) |Field, i| {
+        column = try scanField(Field, frame, values[i], row, column);
     }
 }
 
@@ -135,8 +135,8 @@ fn scanField(
     const child_type = meta.pointerElemType(fieldType);
     if (@typeInfo(child_type) == .@"struct") {
         var struct_column = column;
-        inline for (std.meta.fields(child_type)) |field| {
-            const child_ptr = &@field(to.*, field.name);
+        inline for (comptime std.meta.fieldNames(child_type)) |name| {
+            const child_ptr = &@field(to.*, name);
             struct_column = try scanField(@TypeOf(child_ptr), frame, child_ptr, row, struct_column);
         }
         return struct_column;
@@ -289,8 +289,8 @@ pub fn convBinValue(comptime T: type, frame: SPIFrame, row: usize, col: c_int) !
     const desc = table.*.tupdesc;
     nd.value = pg.SPI_getbinval(table.*.vals[row], desc, col, @ptrCast(&nd.isnull));
     try checkStatus(pg.SPI_result);
-    const attr_desc = &desc.*.attrs()[@intCast(col - 1)];
-    const oid = attr_desc.atttypid;
+    const oid = pg.SPI_gettypeid(desc, col);
+    try checkStatus(pg.SPI_result);
     return try datum.fromNullableDatumWithOID(T, nd, oid);
 }
 

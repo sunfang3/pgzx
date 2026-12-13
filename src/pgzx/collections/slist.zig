@@ -13,7 +13,7 @@ pub fn SList(comptime T: type, comptime node_field: std.meta.FieldEnum(T)) type 
         const Self = @This();
         const Iterator = SListIter(T, node_field);
 
-        usingnamespace SListMeta(T, node_field);
+        const Node = SListMeta(T, node_field);
 
         head: pg.slist_head,
 
@@ -29,7 +29,7 @@ pub fn SList(comptime T: type, comptime node_field: std.meta.FieldEnum(T)) type 
 
         pub inline fn initFrom(init_node: *T) Self {
             var l = Self.init();
-            l.head.head.next = Self.nodePtr(init_node);
+            l.head.head.next = Node.nodePtr(init_node);
             return l;
         }
 
@@ -38,17 +38,17 @@ pub fn SList(comptime T: type, comptime node_field: std.meta.FieldEnum(T)) type 
         }
 
         pub inline fn pushHead(self: *Self, v: *T) void {
-            pg.slist_push_head(&self.head, Self.nodePtr(v));
+            pg.slist_push_head(&self.head, Node.nodePtr(v));
         }
 
         pub inline fn popHead(self: *Self) ?*T {
             const node_ptr = pg.slist_pop_head_node(&self.head);
-            return Self.optNodeParentPtr(node_ptr);
+            return Node.optNodeParentPtr(node_ptr);
         }
 
         pub inline fn headNode(self: Self) ?*T {
             const node_ptr = pg.slist_head_node(@constCast(&self.head));
-            return Self.optNodeParentPtr(node_ptr);
+            return Node.optNodeParentPtr(node_ptr);
         }
 
         pub fn tail(self: Self) ?Self {
@@ -63,16 +63,16 @@ pub fn SList(comptime T: type, comptime node_field: std.meta.FieldEnum(T)) type 
         }
 
         pub inline fn insertAfter(prev: *T, v: *T) void {
-            pg.slist_insert_after(Self.nodePtr(prev), Self.nodePtr(v));
+            pg.slist_insert_after(Node.nodePtr(prev), Node.nodePtr(v));
         }
 
         pub inline fn hasNext(v: *T) bool {
-            return Self.nodePtr(v).*.next != null;
+            return Node.nodePtr(v).*.next != null;
         }
 
         pub inline fn next(v: *T) ?*T {
-            const node_ptr = pg.slist_next(Self.nodePtr(v));
-            return Self.optNodeParentPtr(node_ptr);
+            const node_ptr = pg.slist_next(Node.nodePtr(v));
+            return Node.optNodeParentPtr(node_ptr);
         }
 
         pub inline fn iterator(self: *Self) Iterator {
@@ -86,7 +86,7 @@ pub fn SList(comptime T: type, comptime node_field: std.meta.FieldEnum(T)) type 
 pub fn SListIter(comptime T: type, comptime node_field: std.meta.FieldEnum(T)) type {
     return struct {
         const Self = @This();
-        usingnamespace SListMeta(T, node_field);
+        const Node = SListMeta(T, node_field);
 
         iter: pg.slist_iter,
 
@@ -94,14 +94,14 @@ pub fn SListIter(comptime T: type, comptime node_field: std.meta.FieldEnum(T)) t
             if (self.iter.cur == null) return null;
             const node_ptr = self.iter.cur;
             self.iter.cur = node_ptr.*.next;
-            return if (node_ptr) |p| Self.nodeParentPtr(p) else null;
+            return if (node_ptr) |p| Node.nodeParentPtr(p) else null;
         }
     };
 }
 
 fn SListMeta(comptime T: type, comptime node_field: std.meta.FieldEnum(T)) type {
     return struct {
-        const node = std.meta.fieldInfo(T, node_field).name;
+        const node = @tagName(node_field);
 
         inline fn nodePtr(v: *T) *pg.slist_node {
             return &@field(v, node);

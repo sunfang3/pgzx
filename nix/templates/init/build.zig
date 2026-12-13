@@ -26,19 +26,5 @@ pub fn build(b: *std.Build) void {
         .root_dir = ".",
     });
     ext.lib.root_module.addImport("pgzx", pgzx);
-    b.getInstallStep().dependOn(&ext.step);
-
-    // Configure pg_regress based testing for the current extension.
-    const extest = pgbuild.addRegress(.{
-        .db_user = "postgres",
-        .db_port = 5432,
-        .root_dir = ".",
-        .scripts = &[_][]const u8{
-            "char_count_test",
-        },
-    });
-
-    // Make regression tests available to `zig build`
-    var regress = b.step("pg_regress", "Run regression tests");
-    regress.dependOn(&extest.step);
+    b.getInstallStep().dependOn(ext.step);
 }

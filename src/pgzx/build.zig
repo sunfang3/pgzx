@@ -10,7 +10,7 @@ std_build: *std.Build,
 paths: Paths,
 options: struct {
     target: std.Build.ResolvedTarget,
-    optimize: std.builtin.Mode,
+    optimize: std.builtin.OptimizeMode,
 },
 debug: DebugOptions,
 
@@ -29,7 +29,7 @@ modules: struct {
     }
 
     pub fn pgsys(mods: Self) *std.Build.Module {
-        return mods.loadModule("pgsys");
+        return mods.loadModule("pgzx_pgsys");
     }
 },
 
@@ -93,10 +93,10 @@ pub const Project = struct {
                 .pgzx = pgbuild.modules.pgzx(),
             },
             .config = proj_config,
-            .options = std.StringArrayHashMapUnmanaged(*Step.Options).init(b.allocator, &.{}, &.{}) catch unreachable,
-            .includePaths = std.ArrayList(LazyPath).init(b.allocator),
-            .libraryPaths = std.ArrayList(LazyPath).init(b.allocator),
-            .cSourcesFiles = std.ArrayList(AddCSourceFilesOptions).init(b.allocator),
+            .options = .empty,
+            .includePaths = .empty,
+            .libraryPaths = .empty,
+            .cSourcesFiles = .empty,
         };
     }
 
@@ -141,15 +141,15 @@ pub const Project = struct {
     }
 
     pub fn addIncludePath(proj: *Project, path: LazyPath) void {
-        proj.includePaths.append(path) catch unreachable;
+        proj.includePaths.append(proj.build.allocator, path) catch unreachable;
     }
 
     pub fn addLibraryPath(proj: *Project, path: LazyPath) void {
-        proj.libraryPaths.append(path) catch unreachable;
+        proj.libraryPaths.append(proj.build.allocator, path) catch unreachable;
     }
 
     pub fn addCSourceFiles(proj: *Project, options: AddCSourceFilesOptions) void {
-        proj.cSourcesFiles.append(options) catch unreachable;
+        proj.cSourcesFiles.append(proj.build.allocator, options) catch unreachable;
     }
 };
 
@@ -181,7 +181,7 @@ pub const ExtensionVersion = struct {
 pub const InstallExtension = struct {
     lib: *Step.Compile,
     extension_dir: *Step.InstallDir,
-    step: Step,
+    step: *Step,
 
     pub const Options = struct {
         // plugin opts
@@ -195,7 +195,7 @@ pub const InstallExtension = struct {
 
         // shared library options
         target: ?std.Build.ResolvedTarget = null,
-        optimize: ?std.builtin.Mode = null,
+        optimize: ?std.builtin.OptimizeMode = null,
         single_threaded: bool = true,
         link_libc: bool = true,
         link_allow_shlib_undefined: bool = true,
@@ -230,83 +230,33 @@ pub const InstallExtension = struct {
     }
 };
 
-pub const RunExec = struct {
-    owner: *Build,
-    argv: std.ArrayList([]const u8),
-    step: Step,
+pub const RunExec = Step.Run;
 
-    pub const base_id: Step.Id = .run;
-
-    fn create(b: *Build, name: []const u8, argv: []const []const u8) *RunExec {
-        var r = b.std_build.allocator.create(RunExec) catch @panic("OOM");
-        r.* = .{
-            .owner = b,
-            .argv = std.ArrayList([]const u8).init(b.std_build.allocator),
-            .step = Step.init(.{
-                .id = base_id,
-                .name = name,
-                .owner = b.std_build,
-                .makeFn = make,
-            }),
-        };
-        r.argv.appendSlice(argv) catch @panic("OOM");
-        return r;
-    }
-
-    fn addArg(r: *RunExec, arg: []const u8) void {
-        r.argv.append(arg) catch @panic("OOM");
-    }
-
-    fn addArgOption(r: *RunExec, option: []const u8, arg: []const u8) void {
-        r.addArg(option);
-        r.addArg(arg);
-    }
-
-    fn addArgs(r: *RunExec, args: []const []const u8) void {
-        for (args) |arg| {
-            r.addArg(arg);
-        }
-    }
-
-    fn hasSideEffects(r: RunExec) bool {
-        _ = r;
-        return true;
-    }
-
-    fn make(step: *Step, options: Step.MakeOptions) anyerror!void {
-        _ = options;
-
-        const r: *RunExec = @fieldParentPtr("step", step);
-        const b = r.owner.std_build;
-
-        var child = std.process.Child.init(r.argv.items, b.allocator);
-        child.cwd = b.build_root.path;
-        child.cwd_dir = b.build_root.handle;
-        child.stdin_behavior = .Ignore;
-        child.stdout_behavior = .Inherit;
-        child.stderr_behavior = .Inherit;
-        const term = child.spawnAndWait() catch @panic("failed to start process");
-        const exit_code = switch (term) {
-            .Exited => |code| code,
-            else => @panic("process failed"),
-        };
-        if (exit_code != 0) {
-            return step.fail("{s} failed. Exit code: {d}\n", .{ r.step.name, exit_code });
-        }
-    }
-};
+fn runCommand(b: *Build, name: []const u8, argv: []const []const u8) *RunExec {
+    const run = b.std_build.addSystemCommand(argv);
+    run.setName(name);
+    run.setCwd(b.std_build.path("."));
+    run.stdio = .inherit;
+    return run;
+}
 
 pub const InitOptions = struct {
     target: std.Build.ResolvedTarget,
-    optimize: std.builtin.Mode,
+    optimize: std.builtin.OptimizeMode,
     debug: DebugOptions = .{},
 };
 
 pub fn create(std_build: *std.Build, options: InitOptions) *Build {
+    // PostgreSQL's installation can change independently of the build files.
+    std_build.graph.poisonCache();
     const b = std_build.allocator.create(Build) catch @panic("OOM");
     b.* = .{
         .std_build = std_build,
-        .paths = .{},
+        .paths = .{ .pg_home = std_build.option(
+            []const u8,
+            "pg-install-root",
+            "Base directory containing PostgreSQL's library and share directories",
+        ) orelse std_build.graph.environ_map.get("PG_HOME") },
         .options = .{
             .target = options.target,
             .optimize = options.optimize,
@@ -319,31 +269,31 @@ pub fn create(std_build: *std.Build, options: InitOptions) *Build {
 }
 
 pub fn getIncludeDir(b: *Build) []const u8 {
-    return b.getPath(&b.paths.include_dir, "--includedir", false);
+    return b.getPath(&b.paths.include_dir, "--includedir");
 }
 
 pub fn getIncludeServerDir(b: *Build) []const u8 {
-    return b.getPath(&b.paths.include_server_dir, "--includedir-server", false);
+    return b.getPath(&b.paths.include_server_dir, "--includedir-server");
 }
 
 pub fn getPackageLibDir(b: *Build) []const u8 {
-    return b.getPath(&b.paths.package_lib_dir, "--pkglibdir", false);
+    return b.getPath(&b.paths.package_lib_dir, "--pkglibdir");
 }
 
 pub fn getLibDir(b: *Build) []const u8 {
-    return b.getPath(&b.paths.lib_dir, "--libdir", false);
+    return b.getPath(&b.paths.lib_dir, "--libdir");
 }
 pub fn getSharedDir(b: *Build) []const u8 {
-    return b.getPath(&b.paths.shared_dir, "--sharedir", true);
+    return b.relativeToPostgres(b.getPath(&b.paths.shared_dir, "--sharedir"));
 }
 
 pub fn getBinDir(b: *Build) []const u8 {
-    return b.getPath(&b.paths.bin_dir, "--bindir", false);
+    return b.getPath(&b.paths.bin_dir, "--bindir");
 }
 
 pub fn getExtensionDir(b: *Build) []const u8 {
     b.paths.extension_dir = b.paths.extension_dir orelse blk: {
-        const shared = b.getSharedDir();
+        const shared = installPath(b.getSharedDir()) orelse "share/postgresql";
         break :blk b.std_build.pathJoin(&[_][]const u8{ shared, "extension" });
     };
     return b.paths.extension_dir.?;
@@ -351,9 +301,10 @@ pub fn getExtensionDir(b: *Build) []const u8 {
 
 pub fn getPGRegressPath(b: *Build) []const u8 {
     b.paths.pg_regress_path = b.paths.pg_regress_path orelse blk: {
-        const pkglib = b.getPackageLibDir();
-        const pg_regress = "pgxs/src/test/regress/pg_regress";
-        break :blk b.std_build.pathJoin(&[_][]const u8{ pkglib, pg_regress });
+        const pgxs = b.runPGConfig("--pgxs");
+        const makefiles = std.fs.path.dirname(pgxs).?;
+        const src = std.fs.path.dirname(makefiles).?;
+        break :blk b.std_build.pathJoin(&.{ src, "test", "regress", "pg_regress" });
     };
     return b.paths.pg_regress_path.?;
 }
@@ -378,19 +329,23 @@ pub fn addExtensionLib(b: *Build, options: ExtensionLibOptions) *Step.Compile {
     const root_dir = options.root_dir orelse
         b.std_build.pathJoin(&[_][]const u8{ "src/", options.name });
 
-    const lib = b.std_build.addSharedLibrary(.{
-        .name = options.name,
-        .version = .{
-            .major = options.version.major,
-            .minor = options.version.minor,
-            .patch = 0,
-        },
+    const module = b.std_build.createModule(.{
         .root_source_file = b.resolveLazyPath(root_dir, options.root_source_file, "main.zig"),
         .target = b.options.target,
         .optimize = b.options.optimize,
         .link_libc = options.link_libc,
     });
-    lib.addIncludePath(.{
+    const lib = b.std_build.addLibrary(.{
+        .name = options.name,
+        .linkage = .dynamic,
+        .version = .{
+            .major = options.version.major,
+            .minor = options.version.minor,
+            .patch = 0,
+        },
+        .root_module = module,
+    });
+    module.addIncludePath(.{
         .cwd_relative = b.getIncludeServerDir(),
     });
     lib.linker_allow_shlib_undefined = true;
@@ -416,7 +371,7 @@ pub fn addInstallExtension(b: *Build, options: InstallExtension.Options) *Instal
 
 pub fn installExtension(b: *Build, options: InstallExtension.Options) *InstallExtension {
     const ext = b.addInstallExtension(options);
-    b.std_build.getInstallStep().dependOn(&ext.step);
+    b.std_build.getInstallStep().dependOn(ext.step);
     return ext;
 }
 
@@ -430,24 +385,8 @@ pub fn addInstallExtensionLibArtifact(b: *Build, artifact: *Step.Compile, name: 
     const lib_suffix = artifact.rootModuleTarget().dynamicLibSuffix();
     const plugin_name = std.fmt.allocPrint(b.std_build.allocator, "{s}{s}", .{ name, lib_suffix }) catch @panic("OOM");
 
-    // TODO: resolve paths to ensures they are canonicalized.
-
-    // Normally it is expected that the package libdir is a subdirectory of the pg_home.
-    // Unfortunately in Nix the path can be reconfigured using an environment
-    // variable, in which case the libdir is no subfolder of the Postgres
-    // installation.
-    //
-    // If that is the case we only copy the shared library to the libdir if the
-    // installation prefix is indeed the local postgres installation path.
-    // Otherwise we force the shared library to be copied to the prefix path
-    // directly (no sub folders).
-    const pg_home = b.getPGHome();
     const package_lib_dir = b.getPackageLibDir();
-    const is_deploy = std.mem.eql(u8, b.std_build.install_prefix, pg_home);
-    const target_lib_dir = if (is_deploy or std.mem.startsWith(u8, package_lib_dir, pg_home))
-        b.makeRelPath(package_lib_dir)
-    else
-        ".";
+    const target_lib_dir = installPath(b.relativeToPostgres(package_lib_dir)) orelse "lib";
 
     const artifact_file = artifact.getEmittedBin();
     if (b.debug.extension_lib) {
@@ -503,8 +442,10 @@ pub const PGRegressOptions = struct {
 pub fn addRegress(b: *Build, options: PGRegressOptions) *RunExec {
     const pg_regress_tool = b.getPGRegressPath();
     const root_dir = options.root_dir;
-    var runner = RunExec.create(b, "pg_regress", &[_][]const u8{
+    const runner = runCommand(b, "pg_regress", &[_][]const u8{
         pg_regress_tool,
+        "--bindir",
+        b.getBinDir(),
         "--inputdir",
         root_dir,
         "--outputdir",
@@ -561,6 +502,7 @@ pub const RunTestsOptions = struct {
 pub fn addRunTests(b: *Build, options: RunTestsOptions) *RunExec {
     const sql = std.fmt.allocPrint(
         b.std_build.allocator,
+        \\ SET LOCAL check_function_bodies = off;
         \\ DROP FUNCTION IF EXISTS run_tests;
         \\ CREATE FUNCTION run_tests() RETURNS INTEGER AS '$libdir/{s}' LANGUAGE C IMMUTABLE;
         \\ SELECT run_tests();
@@ -568,8 +510,11 @@ pub fn addRunTests(b: *Build, options: RunTestsOptions) *RunExec {
         .{options.name},
     ) catch @panic("OOM");
     const psql_exe = b.getPsqlPath();
-    var runner = RunExec.create(b, "run_tests_psql", &[_][]const u8{
+    const runner = runCommand(b, "run_tests_psql", &[_][]const u8{
         psql_exe,
+        "-X",
+        "-v",
+        "ON_ERROR_STOP=1",
         "-c",
         sql,
     });
@@ -592,60 +537,45 @@ pub fn addRunTests(b: *Build, options: RunTestsOptions) *RunExec {
     return runner;
 }
 
-fn getPath(b: *Build, path: *?[]const u8, question: []const u8, relative: bool) []const u8 {
-    path.* = path.* orelse blk: {
-        var p = b.runPGConfig(question);
-        if (relative) {
-            p = b.makeRelPath(p);
-        }
-        break :blk p;
-    };
+fn getPath(b: *Build, path: *?[]const u8, question: []const u8) []const u8 {
+    if (path.* == null) path.* = b.runPGConfig(question);
     return path.*.?;
 }
 
-fn makeRelPath(b: *Build, path: []const u8) []const u8 {
-    const cwd = b.getPGHome();
-    return std.fs.path.relative(b.std_build.allocator, cwd, path) catch @panic("failed to make relative path");
+fn relativeToPostgres(b: *Build, path: []const u8) []const u8 {
+    const home = b.getPGHome();
+    const builder = b.std_build;
+    return std.fs.path.relativeAlloc(
+        builder.allocator,
+        home,
+        &builder.graph.environ_map,
+        home,
+        path,
+    ) catch @panic("failed to make PostgreSQL installation path relative");
+}
+
+fn installPath(relative: []const u8) ?[]const u8 {
+    if (std.mem.eql(u8, relative, "..") or std.mem.startsWith(u8, relative, ".." ++ std.fs.path.sep_str) or std.fs.path.isAbsolute(relative)) {
+        return null;
+    }
+    return relative;
 }
 
 pub fn runPGConfig(b: *Build, question: []const u8) []const u8 {
-    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
-    defer arena.deinit();
-    const allocator = arena.allocator();
-
-    const argv = [_][]const u8{
-        findPGConfig(),
-        question,
-    };
-
+    const builder = b.std_build;
+    const pg_config = builder.graph.environ_map.get("PG_CONFIG") orelse "pg_config";
     if (b.debug.pg_config) {
-        std.debug.print("Running pg_config: {s}\n", .{argv});
+        std.debug.print("Running {s} {s}\n", .{ pg_config, question });
     }
 
-    var child = std.process.Child.init(&argv, allocator);
-    child.stdout_behavior = .Pipe;
-    child.stderr_behavior = .Pipe;
-    var stdout = std.ArrayListUnmanaged(u8).initCapacity(allocator, 1024) catch @panic("OOM");
-    var stderr = std.ArrayListUnmanaged(u8).initCapacity(allocator, 1024) catch @panic("OOM");
-
-    child.spawn() catch @panic("failed to start pg_config");
-    child.collectOutput(allocator, &stdout, &stderr, 10 * 1024) catch @panic("error while reading from pg_config");
-    const term = child.wait() catch @panic("awaiting pg_config exit");
-    if (!check_exec(term)) {
-        @panic("pg_config failed");
-    }
-
-    const path = trimWhitespace(stdout.items);
-    if (path.len == 0) {
-        @panic("pg_config failed");
-    }
+    const output = builder.run(&.{ pg_config, question });
+    const path = std.mem.trim(u8, output, &std.ascii.whitespace);
+    if (path.len == 0) @panic("pg_config returned an empty path");
 
     if (b.debug.pg_config) {
         std.debug.print("pg_config returned: {s}\n", .{path});
     }
-
-    // Copy the result onto the builders allocator
-    return b.std_build.dupe(path);
+    return path;
 }
 
 pub fn getPGHome(b: *Build) []const u8 {
@@ -654,31 +584,6 @@ pub fn getPGHome(b: *Build) []const u8 {
         break :blk std.fs.path.dirname(bindir);
     };
     return b.paths.pg_home.?;
-}
-
-fn findPGConfig() []const u8 {
-    return getenvOr("PG_CONFIG", "pg_config");
-}
-
-fn getenvOr(name: []const u8, default: []const u8) []const u8 {
-    return std.posix.getenv(name) orelse default;
-}
-
-fn check_exec(term: anytype) bool {
-    return switch (term) {
-        .Exited => |code| code == 0,
-        else => false,
-    };
-}
-
-fn trimWhitespace(s: []const u8) []const u8 {
-    var start: usize = 0;
-    while (start < s.len and std.ascii.isWhitespace(s[start])) : (start += 1) {}
-
-    var end: usize = s.len;
-    while (end > start and std.ascii.isWhitespace(s[end - 1])) : (end -= 1) {}
-
-    return s[start..end];
 }
 
 fn resolveLazyPath(b: *Build, root_dir: []const u8, p: ?LazyPath, comptime default: []const u8) ?LazyPath {
@@ -700,14 +605,12 @@ fn resolvePath(b: *Build, root_dir: []const u8, p: ?[]const u8, default: []const
     return b.std_build.pathJoin(&[_][]const u8{ root_dir, default });
 }
 
-inline fn joinSteps(b: *Build, name: []const u8, steps: anytype) Step {
-    var step = Step.init(.{
-        .id = .custom,
-        .name = name,
-        .owner = b.std_build,
-    });
-    inline for (steps) |s| {
-        step.dependOn(s);
-    }
-    return step;
+fn joinSteps(b: *Build, name: []const u8, steps: anytype) *Step {
+    const group = b.std_build.allocator.create(Step.TopLevel) catch @panic("OOM");
+    group.* = .{
+        .step = Step.init(.{ .tag = .top_level, .name = name, .owner = b.std_build }),
+        .description = "",
+    };
+    inline for (steps) |step| group.step.dependOn(step);
+    return &group.step;
 }

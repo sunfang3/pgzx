@@ -1,14 +1,12 @@
 .{
-    .name = "my_extension",
+    .name = .my_extension,
+    .fingerprint = 0x79e633e309b78ed8,
     .version = "0.1.0",
+    .minimum_zig_version = "0.17.1",
     .paths = .{
+        "build.zig",
         "extension",
         "src",
     },
-    .dependencies = .{
-        .pgzx = .{
-            .url = "https://github.com/xataio/pgzx/archive/main.tar.gz",
-            // .hash = "..."
-        },
-    },
+    .dependencies = .{},
 }

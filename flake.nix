@@ -10,12 +10,6 @@
       url = "github:mitchellh/zig-overlay";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    zls = {
-      url = "github:zigtools/zls";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.zig-overlay.follows = "zig-overlay";
-    };
-
     pre-commit-hooks-nix = {
       url = "github:cachix/pre-commit-hooks.nix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -27,22 +21,18 @@
     nixpkgs,
     ...
   }: let
-    zig-stable = "0.14.0";
-
     zig-overlay = _final: prev: let
       orig = inputs.zig-overlay.packages.${prev.system};
     in {
       zigpkgs =
         orig
         // {
-          stable = orig.${zig-stable};
+          stable = (import ./nix/toolchain.nix {pkgs = prev;}).zig;
         };
     };
 
-    zls-overlay = final: prev: {
-      zls = inputs.zls.packages.${prev.system}.zls.overrideAttrs (_oldAttrs: {
-        nativeBuildInputs = [final.zigpkgs.stable];
-      });
+    zls-overlay = _final: prev: {
+      zls = (import ./nix/toolchain.nix {pkgs = prev;}).zls;
     };
   in
     inputs.parts.lib.mkFlake {inherit inputs;} {

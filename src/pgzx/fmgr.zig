@@ -17,15 +17,26 @@ pub const FN_INFO_V1 = [*c]const Pg_finfo_record;
 
 /// Use PG_MAGIC value to indicate to PostgreSQL that we have a loadable module.
 /// This value must be returned by a function named `Pg_magic_func`.
-pub const PG_MAGIC = Pg_magic_struct{
-    .len = @bitCast(@as(c_uint, @truncate(@sizeOf(Pg_magic_struct)))),
-    .version = @divTrunc(pg.PG_VERSION_NUM, @as(c_int, 100)),
-    .funcmaxargs = pg.FUNC_MAX_ARGS,
-    .indexmaxkeys = pg.INDEX_MAX_KEYS,
-    .namedatalen = pg.NAMEDATALEN,
-    .float8byval = pg.FLOAT8PASSBYVAL,
-    .abi_extra = [32]u8{ 'P', 'o', 's', 't', 'g', 'r', 'e', 'S', 'Q', 'L', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+pub const PG_MAGIC: Pg_magic_struct = blk: {
+    var magic = std.mem.zeroes(Pg_magic_struct);
+    magic.len = @sizeOf(Pg_magic_struct);
+    if (@hasField(Pg_magic_struct, "abi_fields")) {
+        initAbiFields(&magic.abi_fields);
+    } else {
+        initAbiFields(&magic);
+    }
+    break :blk magic;
 };
+
+fn initAbiFields(abi: anytype) void {
+    abi.version = @divTrunc(pg.PG_VERSION_NUM, 100);
+    abi.funcmaxargs = pg.FUNC_MAX_ARGS;
+    abi.indexmaxkeys = pg.INDEX_MAX_KEYS;
+    abi.namedatalen = pg.NAMEDATALEN;
+    abi.float8byval = pg.FLOAT8PASSBYVAL;
+    const extra = pg.FMGR_ABI_EXTRA;
+    @memcpy(abi.abi_extra[0..extra.len], extra);
+}
 
 /// Postgres magic indicator that a function uses the v1 UDF API.
 pub const PG_FINFO_V1_RECORD = Pg_finfo_record{
@@ -45,11 +56,11 @@ pub inline fn PG_MODULE_MAGIC() void {
     @export(&Pg_magic_func, .{ .name = "Pg_magic_func" });
 }
 
-fn Pg_magic_func() callconv(.C) [*c]const Pg_magic_struct {
+fn Pg_magic_func() callconv(.c) [*c]const Pg_magic_struct {
     return &PG_MAGIC;
 }
 
-pub fn FunctionV1() callconv(.C) [*c]const Pg_finfo_record {
+pub fn FunctionV1() callconv(.c) [*c]const Pg_finfo_record {
     return &PG_FINFO_V1_RECORD;
 }
 
@@ -66,25 +77,21 @@ pub inline fn PG_FUNCTION_V1(comptime name: []const u8, comptime callback: anyty
 }
 
 pub inline fn PG_EXPORT(comptime mod: type) void {
-    const decls = switch (@typeInfo(mod)) {
-        .@"struct" => |s| s.decls,
-        else => @compileError("PG_EXPORT requires a struct"),
-    };
-
-    inline for (decls) |decl| {
-        const value = @field(mod, decl.name);
+    if (@typeInfo(mod) != .@"struct") @compileError("PG_EXPORT requires a struct");
+    inline for (comptime std.meta.declarations(mod)) |name| {
+        const value = @field(mod, name);
         const ft = @typeInfo(@TypeOf(value));
-        if (ft != .@"fn" or ft.@"fn".is_generic or ft.@"fn".is_var_args) {
+        if (ft != .@"fn" or ft.@"fn".is_generic or ft.@"fn".attrs.varargs) {
             continue;
         }
-        PG_FUNCTION_V1(decl.name, value);
+        PG_FUNCTION_V1(name, value);
     }
 }
 
 inline fn genFnCall(comptime f: anytype) type {
     return struct {
         const function: @TypeOf(f) = f;
-        fn call(fcinfo: pg.FunctionCallInfo) callconv(.C) pg.Datum {
+        fn call(fcinfo: pg.FunctionCallInfo) callconv(.c) pg.Datum {
             return pgCall(@src(), function, fcinfo);
         }
     };
@@ -103,8 +110,8 @@ pub inline fn pgCall(
 
     var callArgs: funcArgType = undefined;
     comptime var info_idx = 0;
-    inline for (std.meta.fields(@TypeOf(callArgs)), 0..) |field, i| {
-        const arg = ArgType(field.type);
+    inline for (@typeInfo(@TypeOf(callArgs)).@"struct".field_types, 0..) |Field, i| {
+        const arg = ArgType(Field);
         callArgs[i] = arg.read(fcinfo, info_idx) catch |e| elog.throwAsPostgresError(src, e);
         if (arg.consumesArgument()) {
             info_idx += 1;
@@ -112,8 +119,8 @@ pub inline fn pgCall(
     }
 
     const value = switch (@typeInfo(meta.fnReturnType(fnType))) {
-        .error_union, .error_set => @call(.no_async, impl, callArgs) catch |e| elog.throwAsPostgresError(src, e),
-        else => @call(.no_async, impl, callArgs),
+        .error_union, .error_set => @call(.auto, impl, callArgs) catch |e| elog.throwAsPostgresError(src, e),
+        else => @call(.auto, impl, callArgs),
     };
 
     const result_conv = datum.findConv(@TypeOf(value));

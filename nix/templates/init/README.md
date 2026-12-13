@@ -21,15 +21,10 @@ $ pglocal && pginit
 $ pgstart
 ```
 
-4. Before you can build the extension you must edit the `build.zig.zon` file and update the hash value. To do so we run `zig build` and copy the hash value from the error message into the `build.zig.zon` file:
+4. Fetch the pgzx source archive for the revision you want to use. This command records its URL and hash in `build.zig.zon`. Select a pgzx revision that supports Zig 0.17.1.
 
 ```
-$ zig build
-
-Fetch Packages... pgzx... build.zig.zon:13:20: error: url field is missing corresponding hash field
-            .url = "https://github.com/xataio/pgzx/archive/main.tar.gz",
-                   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-note: expected .hash = "122097e7141a57b8170ca5288f5514b2b5b27b730a78d2aae7a5f54675ae1614c690",
+$ zig fetch --save=pgzx https://github.com/xataio/pgzx/archive/main.tar.gz
 ```
 
 5. Compile and install the extension into the development server

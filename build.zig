@@ -61,7 +61,7 @@ pub fn build(b: *std.Build) void {
         const translate = b.addTranslateC(.{
             .root_source_file = b.path("./tools/gennodetags/nodes.c"),
             .target = b.graph.host,
-            .optimize = .Debug,
+            .optimize = .debug,
         });
 
         // Postgres Headers
@@ -79,11 +79,13 @@ pub fn build(b: *std.Build) void {
     const node_tags_src = blk: {
         const tool = b.addExecutable(.{
             .name = "gennodetags",
-            .root_source_file = b.path("./tools/gennodetags/main.zig"),
-            .target = b.graph.host,
-            .link_libc = true,
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("tools/gennodetags/main.zig"),
+                .target = b.graph.host,
+                .link_libc = true,
+                .imports = &.{.{ .name = "gennodetags_nodes", .module = gennodetags_nodes }},
+            }),
         });
-        tool.root_module.addImport("gennodetags_nodes", gennodetags_nodes);
 
         const tool_step = b.addRunArtifact(tool);
         break :blk tool_step.addOutputFileArg("nodetags.zig");
@@ -168,7 +170,7 @@ pub fn build(b: *std.Build) void {
             },
         });
 
-        steps.install_unit.dependOn(&tests.step);
+        steps.install_unit.dependOn(tests.step);
 
         break :blk tests;
     };
@@ -181,7 +183,7 @@ pub fn build(b: *std.Build) void {
             .db_port = 5432,
         });
 
-        psql_run_tests.step.dependOn(&test_ext.step);
+        psql_run_tests.step.dependOn(test_ext.step);
         steps.unit.dependOn(&psql_run_tests.step);
     }
 }

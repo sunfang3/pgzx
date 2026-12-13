@@ -70,7 +70,6 @@ pub fn build(b: *std.Build) void {
 
         // Build and install extension before running the tests.
         psql_run_tests.step.dependOn(&proj.pgbuild.addInstallExtensionLibArtifact(lib, NAME).step);
-        psql_run_tests.step.dependOn(&proj.installExtensionLib().step);
 
         steps.unit.dependOn(&psql_run_tests.step);
     }

@@ -86,6 +86,11 @@ data_dir=$cluster_dir/data
 log_dir=$cluster_dir/log
 log_file=$log_dir/server.log
 
+if [ -e "$data_dir/PG_VERSION" ]; then
+	echo "PostgreSQL cluster already exists at $data_dir" >&2
+	exit 1
+fi
+
 # create the database
 mkdir -p "$cluster_dir"
 mkdir -p "$data_dir"

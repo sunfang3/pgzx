@@ -21,7 +21,7 @@
     parts.url = "github:hercules-ci/flake-parts";
 
     # pgzx flake provides us with extra tools and a supported version of the Zig compiler.
-    # The flake re-exports the zig-overlay and zls flakes.
+    # The pgzx overlay provides the pinned Zig and ZLS releases.
     pgzx = {
       url = "github:xataio/pgzx";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -65,7 +65,7 @@
 
           src = ./.;
           nativeBuildInputs = [
-            pkgs.zigpkgs.master
+            pkgs.zigpkgs.stable
             pkgs.pkg-config
           ];
 
