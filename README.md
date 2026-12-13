@@ -83,8 +83,8 @@ Note the `@src()` built-in which provides the file location. This will be stored
 To report errors during execution, use the [Error][docs_Error] or [ErrorThrow][docs_ErrorThrow] functions. The latter will throw an error report, which can be caught by the Postgres error handling system (explained below). Example with `Error`:
 
 ```zig
-    if (target_char.len > 1) {
-        return elog.Error(@src(), "Target char is more than one byte", .{});
+    if (target_char.len != 1) {
+        return elog.Error(@src(), "Target must be exactly one byte", .{});
     }
 ```
 

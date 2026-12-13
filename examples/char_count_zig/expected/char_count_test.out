@@ -60,10 +60,20 @@ INFO:  Target char len: 1
 (1 row)
 
 SELECT char_count_zig('aaabccd', 'abc');
-ERROR:  Target char is more than one byte
+ERROR:  Target must be exactly one byte
 SELECT char_count_zig('aaabccd', NULL);
 ERROR:  Unexpected error: UnexpectedNullValue
 SELECT char_count_zig(NULL, 'a');
 ERROR:  Unexpected error: UnexpectedNullValue
 SELECT char_count_zig(NULL, NULL);
 ERROR:  Unexpected error: UnexpectedNullValue
+SELECT char_count_zig('abc', '');
+ERROR:  Target must be exactly one byte
+DO $$
+BEGIN
+    IF char_count_or_null('abc', '') IS NOT NULL THEN
+        RAISE EXCEPTION 'expected NULL';
+    END IF;
+END;
+$$;
+WARNING:  Target must be exactly one byte

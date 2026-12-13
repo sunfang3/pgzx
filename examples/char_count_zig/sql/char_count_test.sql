@@ -9,3 +9,11 @@ SELECT char_count_zig('aaabccd', 'abc');
 SELECT char_count_zig('aaabccd', NULL);
 SELECT char_count_zig(NULL, 'a');
 SELECT char_count_zig(NULL, NULL);
+SELECT char_count_zig('abc', '');
+DO $$
+BEGIN
+    IF char_count_or_null('abc', '') IS NOT NULL THEN
+        RAISE EXCEPTION 'expected NULL';
+    END IF;
+END;
+$$;

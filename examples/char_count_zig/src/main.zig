@@ -5,11 +5,12 @@ comptime {
     pgzx.PG_MODULE_MAGIC();
 
     pgzx.PG_FUNCTION_V1("char_count_zig", char_count_zig);
+    pgzx.PG_FUNCTION_V1("char_count_or_null", char_count_or_null);
 }
 
 fn char_count_zig(input_text: []const u8, target_char: []const u8) !u32 {
-    if (target_char.len > 1) {
-        return pgzx.elog.Error(@src(), "Target char is more than one byte", .{});
+    if (target_char.len != 1) {
+        return pgzx.elog.Error(@src(), "Target must be exactly one byte", .{});
     }
 
     pgzx.elog.Info(@src(), "input_text: {s}\n", .{input_text});
@@ -23,6 +24,14 @@ fn char_count_zig(input_text: []const u8, target_char: []const u8) !u32 {
         }
     }
     return count;
+}
+
+fn char_count_or_null(input_text: []const u8, target_char: []const u8) !?u32 {
+    if (target_char.len != 1) {
+        pgzx.elog.Warning(@src(), "Target must be exactly one byte", .{});
+        return null;
+    }
+    return try char_count_zig(input_text, target_char);
 }
 
 const Testsuite1 = struct {

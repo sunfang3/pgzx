@@ -73,8 +73,8 @@ This means the implementation of the `char_count_zig` function is quite simple:
 
 ```zig
 fn char_count_zig(input_text: []const u8, target_char: []const u8) !u32 {
-    if (target_char.len > 1) {
-        return pgzx.elog.Error(@src(), "Target char is more than one byte", .{});
+    if (target_char.len != 1) {
+        return pgzx.elog.Error(@src(), "Target must be exactly one byte", .{});
     }
 
     pgzx.elog.Info(@src(), "input_text: {s}\n", .{input_text});
@@ -107,3 +107,10 @@ zig build pg_regress
 [docs_Error]: https://xataio.github.io/pgzx/#A;pgzx:elog.Error
 [docs_Info]: https://xataio.github.io/pgzx/#A;pgzx:elog.Info
 
+
+## Invalid targets
+
+Both functions count bytes. An empty or multibyte target raises a SQL error in
+`char_count_zig`. Use `char_count_or_null` to warn and return SQL NULL for that
+specific validation failure. Its STRICT declaration also propagates NULL inputs.
+Other errors propagate normally. Zig panics cannot be safely converted to NULL.
