@@ -5,6 +5,6 @@
     .paths = .{
         "build.zig",
         "src",
-        "tools/gennodetags/main.zig",
+        "tools/gennodetags",
     },
 }

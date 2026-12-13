@@ -48,6 +48,9 @@ pub fn build(b: *std.Build) void {
         });
 
         // libpq support
+        module.addIncludePath(.{ .cwd_relative = pgbuild.getIncludeServerDir() });
+        module.addIncludePath(.{ .cwd_relative = pgbuild.getIncludeDir() });
+        module.addCSourceFile(.{ .file = b.path("src/pgzx/c/libpqsrv.c") });
         module.linkSystemLibrary("pq", .{});
 
         break :blk module;
@@ -57,8 +60,8 @@ pub fn build(b: *std.Build) void {
     const gennodetags_nodes = blk: {
         const translate = b.addTranslateC(.{
             .root_source_file = b.path("./tools/gennodetags/nodes.c"),
-            .target = target,
-            .optimize = optimize,
+            .target = b.graph.host,
+            .optimize = .Debug,
         });
 
         // Postgres Headers
@@ -68,14 +71,7 @@ pub fn build(b: *std.Build) void {
         translate.addIncludePath(.{
             .cwd_relative = pgbuild.getIncludeDir(),
         });
-
-        const module = translate.addModule("gennodetags_nodes");
-
-        module.addLibraryPath(.{
-            .cwd_relative = pgbuild.getLibDir(),
-        });
-
-        break :blk module;
+        break :blk translate.createModule();
     };
 
     // codegen
@@ -87,8 +83,6 @@ pub fn build(b: *std.Build) void {
             .target = b.graph.host,
             .link_libc = true,
         });
-        tool.root_module.addIncludePath(.{ .cwd_relative = pgbuild.getIncludeServerDir() });
-        tool.root_module.addIncludePath(.{ .cwd_relative = pgbuild.getIncludeDir() });
         tool.root_module.addImport("gennodetags_nodes", gennodetags_nodes);
 
         const tool_step = b.addRunArtifact(tool);

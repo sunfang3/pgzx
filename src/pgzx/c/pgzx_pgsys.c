@@ -194,5 +194,3 @@
 #include "libpq-fe.h"
 #include "libpq/libpq-be.h"
 #include "libpqsrv.h"
-
-#include "libpqsrv.c"
